@@ -718,6 +718,7 @@ function buildSolsticeLabels(arcs, obstacles, faint) {
   const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
   g.setAttribute('opacity', faint ? '0.55' : '0.95');
   for (const { label, peak } of arcs) {
+    if (!label) continue;
     const x = peak.x + SUN_OVERLAY_MARGIN;
     const y = peak.y + SUN_OVERLAY_MARGIN;
     const box = boxAround(x, y, 40, 12);

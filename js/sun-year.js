@@ -333,11 +333,13 @@ function sampleDayArc(year, month, day, lat, lng, timeZone) {
 
 // The sun's paths on the two solstices, drawn faintly behind the selected
 // month to show the span of the whole year. A date with no sun above the
-// horizon (polar night) is left out. `segments` are unbroken stretches of
+// horizon (polar night) is left out. Only December is labelled: in the south
+// the June peak sits so close to the centre that a date there reads as
+// belonging to the pinned point. `segments` are unbroken stretches of
 // daylight: where the sun dips below the horizon in the middle of the local day
 // there are two, so that no line is drawn straight across the gap.
 function sampleSolsticeArcs(year, lat, lng, timeZone) {
-  const solstices = [{ month: 5, label: '21. juni' }, { month: 11, label: '21. des.' }];
+  const solstices = [{ month: 5, label: null }, { month: 11, label: '21. des.' }];
   const arcs = [];
   for (const { month, label } of solstices) {
     const { points } = sampleDayArc(year, month, 21, lat, lng, timeZone);
