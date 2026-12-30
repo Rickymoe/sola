@@ -124,14 +124,19 @@ html, body { height: 100%; font-family: -apple-system, BlinkMacSystemFont, 'Sego
   color: #333;
 }
 
-/* "Nå"-punkt på solbuen (js/sun-overlay.js) -- pulserer for å signalisere
-   at det er et live øyeblikksbilde, selv om posisjonen selv er statisk
-   (regnes kun ut når render() kjører, ikke på en timer). */
-.sun-now-dot {
-  animation: sun-now-pulse 1.6s ease-in-out infinite;
+/* "Nå"-solen (js/sun-overlay.js): gløden puster rolig for å vise at det er
+   et øyeblikksbilde av nå. Posisjonen regnes kun ut når render() kjører. */
+.sun-now-glow {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sun-now-pulse 3.6s ease-in-out infinite;
 }
 
 @keyframes sun-now-pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.35; }
+  0%, 100% { transform: scale(1); opacity: 0.75; }
+  50% { transform: scale(1.35); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sun-now-glow { animation: none; }
 }

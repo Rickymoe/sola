@@ -24,6 +24,15 @@
 const SUN_OVERLAY_MARGIN = 90; // must clear FACADE_HANDLE_RADIUS + the time pill's own half-extent (~19px), else the pill gets clipped by the SVG's own edge instead of just visually colliding with the compass ring
 const SUN_OVERLAY_CANVAS = SUN_OVERLAY_SIZE + SUN_OVERLAY_MARGIN * 2;
 
+// The arc's color follows the sun's altitude, on the same scale all year and
+// everywhere: deep orange at the horizon, warm yellow at 25 degrees, almost
+// white-yellow from 50 degrees up.
+const SUN_COLOR_STOPS = [
+  { alt: 50, rgb: [255, 244, 170], fill: 0.3 },
+  { alt: 25, rgb: [255, 190, 0], fill: 0.42 },
+  { alt: 0, rgb: [240, 72, 0], fill: 0.55 },
+];
+
 function createSunPathOverlay() {
   class SunPathOverlay extends google.maps.OverlayView {
     constructor() {
@@ -43,7 +52,15 @@ function createSunPathOverlay() {
       this._facadeRenderPending = false; // true while a scheduleFacadeRender() rAF callback is queued, so pointer moves don't stack up extra render() calls
       this.scrubDate = null; // Date or null -- set via setScrubDate(), the day-scrubbing time slider's chosen instant for a NON-current month (js/app.js). Ignored while this.month.isToday: the live "now" dot takes priority there -- see render()'s dot section.
       this._scrubRenderPending = false; // same rAF-batching role as _facadeRenderPending, for startScrubDrag()'s own render calls
+      this.dragEndedAt = -Infinity; // performance.now() when the last handle drag was released, see justDragged()
       this.onScrubDrag = null; // (date: Date) => void, set once by js/app.js -- called by startScrubDrag() on every dragged update so the time slider (js/app.js's own state) can stay in sync without this class knowing anything about sliders
+    }
+
+    // Releasing a handle over the map also produces a map click (render() has
+    // replaced the element the pointer went down on). js/app.js asks this so
+    // that click doesn't pick a new point.
+    justDragged() {
+      return performance.now() - this.dragEndedAt < 300;
     }
 
     onAdd() {
@@ -260,6 +277,7 @@ function createSunPathOverlay() {
 
       const onUp = (upEvent) => {
         if (upEvent.pointerId !== pointerId) return;
+        this.dragEndedAt = performance.now();
         hitLine.style.cursor = 'grab';
         window.removeEventListener('pointermove', onMove);
         window.removeEventListener('pointerup', onUp);
@@ -348,6 +366,7 @@ function createSunPathOverlay() {
 
       const onUp = (upEvent) => {
         if (upEvent.pointerId !== pointerId) return;
+        this.dragEndedAt = performance.now();
         hitElement.style.cursor = 'grab';
         window.removeEventListener('pointermove', onMove);
         window.removeEventListener('pointerup', onUp);
@@ -376,6 +395,7 @@ function createSunPathOverlay() {
 
       const center = this.center;
       this.svg.appendChild(buildCompassLabels(center));
+      this.svg.appendChild(buildAltitudeGradients(center));
 
       if (this.month && this.month.points.length > 1) {
         const offsetPoints = this.month.points.map((p) => ({
@@ -390,8 +410,7 @@ function createSunPathOverlay() {
         const wedgeD = `M ${center.x},${center.y} L ${pointsAttr.split(' ').join(' L ')} Z`;
         const wedge = document.createElementNS('http://www.w3.org/2000/svg', 'path');
         wedge.setAttribute('d', wedgeD);
-        wedge.setAttribute('fill', this.month.color);
-        wedge.setAttribute('fill-opacity', '0.45');
+        wedge.setAttribute('fill', 'url(#sun-altitude-fill)');
         wedge.setAttribute('stroke', 'none');
         this.svg.appendChild(wedge);
 
@@ -402,11 +421,14 @@ function createSunPathOverlay() {
         // the whole arc, so the non-facing runs can be a fraction of the
         // opacity -- the whole arc still reads as one continuous glow,
         // just fainter outside the facade's field of view.
+        // The dark casing at the bottom is what gives the pale end of the color
+        // scale something to stand out against on a light photo.
         const GLOW_LAYERS = [
-          { width: 16, opacity: 0.12 },
+          { width: 16, opacity: 0.14 },
+          { width: 8, opacity: 0.55, color: '#1c1003' },
           { width: 10, opacity: 0.25 },
-          { width: 5, opacity: 0.55 },
-          { width: 2, opacity: 1 },
+          { width: 6, opacity: 0.7 },
+          { width: 3.5, opacity: 1 },
         ];
         const NON_FACING_OPACITY_MULTIPLIER = 0.25;
 
@@ -421,7 +443,7 @@ function createSunPathOverlay() {
               const path = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
               path.setAttribute('points', runPointsAttr);
               path.setAttribute('fill', 'none');
-              path.setAttribute('stroke', this.month.color);
+              path.setAttribute('stroke', layer.color || 'url(#sun-altitude)');
               path.setAttribute('stroke-width', String(layer.width));
               path.setAttribute('stroke-linecap', 'round');
               path.setAttribute('stroke-linejoin', 'round');
@@ -432,10 +454,10 @@ function createSunPathOverlay() {
 
           // Transparent pie-slice hugging the actual sun-path curve within
           // the facing range (not a plain circular sector) -- same
-          // construction as the month-color wedge above, just filtered to
+          // construction as the arc wedge above, just filtered to
           // the facing points and drawn with a much lighter, near-white
           // fill so it reads as a boundary marker, not a second wedge
-          // competing with the month's own color.
+          // competing with the arc's own color.
           const facingRun = runs.find((r) => r.facing);
           if (facingRun) {
             const facingPoints = offsetPoints.slice(facingRun.start, facingRun.end + 1);
@@ -454,7 +476,7 @@ function createSunPathOverlay() {
             const path = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
             path.setAttribute('points', pointsAttr);
             path.setAttribute('fill', 'none');
-            path.setAttribute('stroke', this.month.color);
+            path.setAttribute('stroke', layer.color || 'url(#sun-altitude)');
             path.setAttribute('stroke-width', String(layer.width));
             path.setAttribute('stroke-linecap', 'round');
             path.setAttribute('stroke-linejoin', 'round');
@@ -526,18 +548,7 @@ function createSunPathOverlay() {
           this.svg.appendChild(dotHit);
         }
 
-        const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-        dot.setAttribute('cx', String(dotX));
-        dot.setAttribute('cy', String(dotY));
-        dot.setAttribute('r', '5');
-        dot.setAttribute('fill', this.month.color);
-        // A white stroke stops the dot from disappearing into the arc's own
-        // same-colored glow layers underneath it (confirmed near-invisible
-        // without this: same rgb() fill sitting on the same-hue wedge/glow).
-        dot.setAttribute('stroke', '#fff');
-        dot.setAttribute('stroke-width', '2');
-        if (pulsing) dot.setAttribute('class', 'sun-now-dot');
-        this.svg.appendChild(dot);
+        this.svg.appendChild(buildSun(dotX, dotY, sunColorAtAltitude(altitudeFromPoint(dotPoint)), pulsing));
         const tangent = { x: dotPoint.tangentX, y: dotPoint.tangentY };
         // Only the scrub dot's pill is draggable -- the pulsing "now" dot's
         // pill stays display-only, same reasoning as the dotHit circle above.
@@ -555,6 +566,99 @@ function createSunPathOverlay() {
   }
 
   return new SunPathOverlay();
+}
+
+// Inverse of sunPolarToXY()'s radius mapping (js/sun-year.js), for a point in
+// the overlay's own coordinate space (without SUN_OVERLAY_MARGIN).
+function altitudeFromPoint(point) {
+  const r = Math.hypot(point.x - SUN_OVERLAY_RADIUS, point.y - SUN_OVERLAY_RADIUS);
+  return 90 * (1 - r / SUN_OVERLAY_RADIUS);
+}
+
+// Same linear blend between SUN_COLOR_STOPS as the SVG gradient does, so the
+// sun matches the arc where it sits.
+function sunColorAtAltitude(altitudeDeg) {
+  const alt = Math.max(0, Math.min(50, altitudeDeg));
+  const [high, low] = alt > 25 ? [SUN_COLOR_STOPS[0], SUN_COLOR_STOPS[1]] : [SUN_COLOR_STOPS[1], SUN_COLOR_STOPS[2]];
+  const t = (alt - low.alt) / (high.alt - low.alt);
+  return `rgb(${low.rgb.map((c, i) => Math.round(c + (high.rgb[i] - c) * t)).join(', ')})`;
+}
+
+// Altitude is distance from the center in this overlay, so one radial gradient
+// around the pinned point colors the arc correctly without splitting it up.
+// The second gradient fills the area under the arc, fading out inwards.
+function buildAltitudeGradients(center) {
+  const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
+  for (const id of ['sun-altitude', 'sun-altitude-fill']) {
+    const isFill = id === 'sun-altitude-fill';
+    const gradient = document.createElementNS('http://www.w3.org/2000/svg', 'radialGradient');
+    gradient.setAttribute('id', id);
+    gradient.setAttribute('gradientUnits', 'userSpaceOnUse');
+    gradient.setAttribute('cx', String(center.x));
+    gradient.setAttribute('cy', String(center.y));
+    gradient.setAttribute('r', String(SUN_OVERLAY_RADIUS));
+    const stops = SUN_COLOR_STOPS.map((s) => ({ offset: 1 - s.alt / 90, rgb: s.rgb, opacity: isFill ? s.fill : 1 }));
+    if (isFill) stops.unshift({ offset: 0, rgb: SUN_COLOR_STOPS[0].rgb, opacity: 0 });
+    for (const { offset, rgb, opacity } of stops) {
+      const stop = document.createElementNS('http://www.w3.org/2000/svg', 'stop');
+      stop.setAttribute('offset', String(offset));
+      stop.setAttribute('stop-color', `rgb(${rgb.join(', ')})`);
+      stop.setAttribute('stop-opacity', String(opacity));
+      gradient.appendChild(stop);
+    }
+    defs.appendChild(gradient);
+  }
+  return defs;
+}
+
+// A small sun with a warm glow. No SVG filter: the glow is a gradient-filled
+// circle, which stays cheap while render() runs on every frame of a drag.
+function buildSun(x, y, color, pulsing) {
+  const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+
+  const gradient = document.createElementNS('http://www.w3.org/2000/svg', 'radialGradient');
+  gradient.setAttribute('id', 'sun-glow');
+  for (const [offset, opacity] of [[0, 1], [0.45, 0.6], [1, 0]]) {
+    const stop = document.createElementNS('http://www.w3.org/2000/svg', 'stop');
+    stop.setAttribute('offset', String(offset));
+    stop.setAttribute('stop-color', color);
+    stop.setAttribute('stop-opacity', String(opacity));
+    gradient.appendChild(stop);
+  }
+  g.appendChild(gradient);
+
+  const glow = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+  glow.setAttribute('cx', String(x));
+  glow.setAttribute('cy', String(y));
+  glow.setAttribute('r', '18');
+  glow.setAttribute('fill', 'url(#sun-glow)');
+  if (pulsing) glow.setAttribute('class', 'sun-now-glow');
+  g.appendChild(glow);
+
+  let rays = '';
+  for (let i = 0; i < 8; i++) {
+    const sin = Math.sin((i * Math.PI) / 4);
+    const cos = Math.cos((i * Math.PI) / 4);
+    rays += `M${x + 8.5 * sin},${y - 8.5 * cos}L${x + 11.5 * sin},${y - 11.5 * cos}`;
+  }
+  const rayPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  rayPath.setAttribute('d', rays);
+  rayPath.setAttribute('stroke', color);
+  rayPath.setAttribute('stroke-width', '2');
+  rayPath.setAttribute('stroke-linecap', 'round');
+  g.appendChild(rayPath);
+
+  // The thin dark rim keeps the sun apart from the same-colored arc under it.
+  const core = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+  core.setAttribute('cx', String(x));
+  core.setAttribute('cy', String(y));
+  core.setAttribute('r', '6.5');
+  core.setAttribute('fill', color);
+  core.setAttribute('stroke', '#a63d00');
+  core.setAttribute('stroke-width', '1');
+  g.appendChild(core);
+
+  return g;
 }
 
 // Builds the N/Ø/S/V compass labels around the rim, matching the same
@@ -779,7 +883,7 @@ function buildSunMarker(point, time, isSunrise, timeZone) {
 }
 
 // Builds the small "HH:MM" pill shown next to the pulsing now-dot (see the
-// `sun-now-dot` circle in render()). Two earlier approaches both missed:
+// pulsing "now" sun in render()). Two earlier approaches both missed:
 // pushing the pill a fixed distance out FROM THE DOT along the center->dot
 // direction only clears the wedge once the dot is already near the rim
 // (confirmed live: still inside the wedge mid-afternoon, well before

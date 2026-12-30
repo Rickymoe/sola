@@ -112,6 +112,7 @@ function initMap() {
   });
 
   map.addListener('click', (e) => {
+    if (sunOverlay && sunOverlay.justDragged()) return;
     setPosition(e.latLng.lat(), e.latLng.lng());
   });
 
