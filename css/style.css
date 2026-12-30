@@ -79,32 +79,35 @@ html, body { height: 100%; font-family: -apple-system, BlinkMacSystemFont, 'Sego
 }
 
 .month-btn {
-  padding: 6px 0;
-  border: 2px solid transparent;
+  padding: 7px 0 9px;
+  border: 1px solid #ddd;
   border-radius: 6px;
+  background: #fff;
+  box-shadow: inset 0 -3px 0 var(--month-color);
   font-size: 12px;
   font-weight: 600;
-  color: #fff;
+  color: #222;
   cursor: pointer;
   text-align: center;
-  opacity: 0.55;
-  transition: opacity 0.15s;
 }
 
 .month-btn:hover {
-  opacity: 0.8;
+  background: #f1f1f1;
 }
 
+/* The text color on the selected month is set from js/app.js, whichever of
+   black and white reads best against that month's color. */
 .month-btn.active {
-  opacity: 1;
-  border-color: #333;
+  background: var(--month-color);
+  border-color: var(--month-color);
+  color: var(--month-text);
 }
 
 .slider-row {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 10px;
+  margin-top: 6px;
   font-size: 12px;
   color: #5f6368;
 }
@@ -115,6 +118,44 @@ html, body { height: 100%; font-family: -apple-system, BlinkMacSystemFont, 'Sego
 
 .slider-row input[type="range"] {
   flex: 1;
+  min-width: 0;
+  height: 32px;
+  background: transparent;
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+}
+
+.slider-row input[type="range"]::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background: #f6c99a;
+}
+
+.slider-row input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 26px;
+  height: 26px;
+  margin-top: -10px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: #e8710a;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .35);
+}
+
+.slider-row input[type="range"]::-moz-range-track {
+  height: 6px;
+  border-radius: 3px;
+  background: #f6c99a;
+}
+
+.slider-row input[type="range"]::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: #e8710a;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .35);
 }
 
 .slider-row span {
@@ -122,6 +163,63 @@ html, body { height: 100%; font-family: -apple-system, BlinkMacSystemFont, 'Sego
   text-align: right;
   font-weight: 600;
   color: #333;
+}
+
+/* Little room: a phone, upright or on its side. Title and buttons share a
+   row and the months take two rows of six, which keeps the panel low. */
+@media (max-width: 599px), (max-height: 500px) {
+  #left-column { width: 320px; }
+
+  #panel {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    padding: 10px 12px;
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
+  }
+
+  #panel-body { display: contents; }
+
+  .panel-header { margin: 0 0 8px; }
+
+  .icon-row { margin: 0 0 8px auto; }
+
+  .month-buttons {
+    width: 100%;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 4px;
+  }
+
+  .slider-row {
+    width: 100%;
+    margin-top: 4px;
+  }
+}
+
+@media (max-height: 500px) and (min-width: 600px) {
+  #left-column {
+    top: 12px;
+    left: calc(12px + env(safe-area-inset-left));
+  }
+}
+
+/* Upright phone: the panel sits at the bottom, clear of the home indicator
+   and leaving Google's logo and attribution visible below it. */
+@media (max-width: 599px) {
+  #left-column {
+    top: auto;
+    bottom: calc(30px + env(safe-area-inset-bottom));
+    left: 8px;
+    right: 8px;
+    width: auto;
+  }
+
+  /* The panel grows upward here, so the months go below the sliders: they
+     then stay under the finger when the sliders come and go. */
+  .month-buttons { order: 1; }
+
+  .slider-row { margin: 0 0 4px; }
 }
 
 /* "Nå"-solen (js/sun-overlay.js): gløden puster rolig for å vise at det er

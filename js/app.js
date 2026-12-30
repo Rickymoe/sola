@@ -45,6 +45,51 @@ function setMapDim(on) {
   mapDim.setMap(on ? map : null);
 }
 
+// The two layouts where the panel takes up enough of the screen that the
+// middle of the map is no longer the middle of what you can see. Must match
+// the media queries in css/style.css.
+const PANEL_AT_BOTTOM = '(max-width: 599px)';
+const PANEL_AT_SIDE = '(max-height: 500px) and (min-width: 600px)';
+
+// Moves the pinned point to the middle of the part of the map the panel
+// leaves free, so the whole ring shows. Measured with both sliders showing,
+// whether or not this month has them: the panel is at its tallest then, and
+// the map stays put when the month changes.
+function centerOnPin() {
+  if (!currentPosition) return;
+  const atBottom = window.matchMedia(PANEL_AT_BOTTOM).matches;
+  const atSide = window.matchMedia(PANEL_AT_SIDE).matches;
+  if (!atBottom && !atSide) {
+    map.panTo(currentPosition);
+    return;
+  }
+
+  const sliderRows = [document.getElementById('day-slider-row'), document.getElementById('time-slider-row')];
+  const wasHidden = sliderRows.map((row) => row.classList.contains('hidden'));
+  sliderRows.forEach((row) => row.classList.remove('hidden'));
+  const panel = document.getElementById('panel').getBoundingClientRect();
+  const view = map.getDiv().getBoundingClientRect();
+  sliderRows.forEach((row, i) => row.classList.toggle('hidden', wasHidden[i]));
+
+  map.setCenter(currentPosition);
+  if (atBottom) {
+    map.panBy(0, (view.bottom - panel.top) / 2);
+  } else {
+    map.panBy(-(panel.right - view.left) / 2, 0);
+  }
+}
+
+// Black or white, whichever has the higher contrast against an "rgb(r, g, b)"
+// color. One of the two is always at least 4.5:1.
+function readableTextColor(rgb) {
+  const [r, g, b] = rgb.match(/\d+/g).map((v) => {
+    const c = v / 255;
+    return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  });
+  const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return luminance > 0.179 ? '#000' : '#fff';
+}
+
 // Compass heading only makes sense on a device with an actual magnetometer —
 // desktop browsers may or may not expose DeviceOrientationEvent but the
 // sensor data is absent or nonsense, so hide the button there.
@@ -109,6 +154,17 @@ function initMap() {
     fullscreenControl: false,
     rotateControl: false,
     disableDefaultUI: false,
+  });
+
+  // Google's camera button sits bottom right by default, under the panel on
+  // an upright phone.
+  if (window.matchMedia(PANEL_AT_BOTTOM).matches) {
+    map.setOptions({ cameraControlOptions: { position: google.maps.ControlPosition.RIGHT_TOP } });
+  }
+
+  // Turning the phone moves the panel, so the pinned point has to move too.
+  window.matchMedia('(orientation: portrait)').addEventListener('change', () => {
+    setTimeout(centerOnPin, 300);
   });
 
   map.addListener('click', (e) => {
@@ -180,7 +236,6 @@ function setPosition(lat, lng) {
   });
 
   setMapDim(true);
-  map.panTo({ lat, lng });
   if (sunOverlay) sunOverlay.setPosition(lat, lng);
   const timeZone = tzlookup(lat, lng);
   months = getMonthlyOverview(lat, lng, new Date().getFullYear(), timeZone);
@@ -190,6 +245,7 @@ function setPosition(lat, lng) {
   updateClearButtonVisibility();
   updateCompassButtonVisibility();
   updateFacadeButtonVisibility();
+  centerOnPin(); // last, when the panel has its final content
   playSunriseAnimation();
 }
 
@@ -318,7 +374,8 @@ function renderMonthButtons() {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'month-btn' + (i === selectedMonthIndex ? ' active' : '');
-    btn.style.backgroundColor = mo.color;
+    btn.style.setProperty('--month-color', mo.color);
+    btn.style.setProperty('--month-text', readableTextColor(mo.color));
     btn.textContent = mo.name;
     btn.addEventListener('click', () => selectMonth(i));
     container.appendChild(btn);
@@ -423,8 +480,8 @@ function setupLocationControls() {
     }
     navigator.geolocation.getCurrentPosition(
       (pos) => {
+        map.setZoom(16); // first: centerOnPin() works in pixels at the current zoom
         setPosition(pos.coords.latitude, pos.coords.longitude);
-        map.setZoom(16);
       },
       () => {
         alert('Fikk ikke tilgang til posisjonen din.');
