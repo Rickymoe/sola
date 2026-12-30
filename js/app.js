@@ -13,6 +13,38 @@ let currentDayMonth = null; // the day-specific month-like object (points/sunris
 
 const DEFAULT_CENTER = { lat: 59.9139, lng: 10.7522 }; // Oslo
 
+// Hides pins and names for businesses and other places; street and
+// place names stay.
+const MAP_STYLES = [
+  { featureType: 'poi', stylers: [{ visibility: 'off' }] },
+  { featureType: 'transit.station', stylers: [{ visibility: 'off' }] },
+];
+
+// How dark the veil over the map is while a point is pinned (0-1).
+const MAP_DIM_OPACITY = 0.35;
+let mapDim = null;
+
+// A polygon covering the whole world sits above the map tiles but below the
+// marker and the sun overlay, so only the photo is dimmed. The corners go via
+// lng 0 because Maps would otherwise take the short way round the globe.
+function setMapDim(on) {
+  if (!mapDim) {
+    mapDim = new google.maps.Polygon({
+      paths: [
+        { lat: 85, lng: -180 }, { lat: 85, lng: -90 }, { lat: 85, lng: 0 },
+        { lat: 85, lng: 90 }, { lat: 85, lng: 180 }, { lat: -85, lng: 180 },
+        { lat: -85, lng: 90 }, { lat: -85, lng: 0 }, { lat: -85, lng: -90 },
+        { lat: -85, lng: -180 },
+      ],
+      strokeOpacity: 0,
+      fillColor: '#0b1220',
+      fillOpacity: MAP_DIM_OPACITY,
+      clickable: false,
+    });
+  }
+  mapDim.setMap(on ? map : null);
+}
+
 // Compass heading only makes sense on a device with an actual magnetometer —
 // desktop browsers may or may not expose DeviceOrientationEvent but the
 // sensor data is absent or nonsense, so hide the button there.
@@ -70,6 +102,7 @@ function initMap() {
     center: DEFAULT_CENTER,
     zoom: 14,
     mapTypeId: 'hybrid',
+    styles: MAP_STYLES,
     mapTypeControl: false,
     streetViewControl: false,
     zoomControl: false,
@@ -145,6 +178,7 @@ function setPosition(lat, lng) {
     },
   });
 
+  setMapDim(true);
   map.panTo({ lat, lng });
   if (sunOverlay) sunOverlay.setPosition(lat, lng);
   const timeZone = tzlookup(lat, lng);
@@ -227,6 +261,7 @@ function clearPosition() {
     marker.setMap(null);
     marker = null;
   }
+  setMapDim(false);
   currentPosition = null;
   months = null;
   selectedMonthIndex = new Date().getMonth();

@@ -594,18 +594,43 @@ function buildCompassLabels(center) {
     y: center.y + dy * labelRadius,
   }));
 
-  // A thin white ring through N/\u00D8/S/V ties the four floating badges
-  // together into one compass rose instead of leaving each adrift on
-  // its own -- a circle (not a straight-edged polygon) since all four
-  // sit at the same radius anyway, so it reads as a curved compass ring.
+  // A thin white ring with degree ticks ties the four badges together into
+  // one compass rose. Its own shadow has no offset, so it outlines the white
+  // line on all sides and keeps it visible over light aerial photo too.
+  const ringFilter = filter.cloneNode(true);
+  ringFilter.setAttribute('id', 'compass-ring-shadow');
+  ringFilter.firstChild.setAttribute('dy', '0');
+  ringFilter.firstChild.setAttribute('flood-opacity', '0.8');
+  defs.appendChild(ringFilter);
+
+  const ring = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  ring.setAttribute('filter', 'url(#compass-ring-shadow)');
+  ring.setAttribute('stroke', '#fff');
+
   const frame = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
   frame.setAttribute('cx', String(center.x));
   frame.setAttribute('cy', String(center.y));
   frame.setAttribute('r', String(labelRadius));
   frame.setAttribute('fill', 'none');
-  frame.setAttribute('stroke', '#e2574c');
-  frame.setAttribute('stroke-width', '6');
-  g.appendChild(frame);
+  frame.setAttribute('stroke-width', '1.5');
+  ring.appendChild(frame);
+
+  // Ticks point inward, every 10 degrees, longer every 30. The four cardinal
+  // angles are skipped since their badges sit there.
+  for (let deg = 0; deg < 360; deg += 10) {
+    if (deg % 90 === 0) continue;
+    const major = deg % 30 === 0;
+    const rad = (deg * Math.PI) / 180;
+    const inner = labelRadius - (major ? 8 : 4);
+    const tick = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    tick.setAttribute('x1', String(center.x + inner * Math.sin(rad)));
+    tick.setAttribute('y1', String(center.y - inner * Math.cos(rad)));
+    tick.setAttribute('x2', String(center.x + labelRadius * Math.sin(rad)));
+    tick.setAttribute('y2', String(center.y - labelRadius * Math.cos(rad)));
+    tick.setAttribute('stroke-width', major ? '1.5' : '1');
+    ring.appendChild(tick);
+  }
+  g.appendChild(ring);
 
   directions.forEach(({ label }, i) => {
     const { x, y } = points[i];
@@ -613,8 +638,13 @@ function buildCompassLabels(center) {
     const backdrop = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
     backdrop.setAttribute('cx', String(x));
     backdrop.setAttribute('cy', String(y));
-    backdrop.setAttribute('r', '10');
-    backdrop.setAttribute('fill', '#fff');
+    const isNorth = label === 'N';
+    backdrop.setAttribute('r', isNorth ? '12' : '10');
+    backdrop.setAttribute('fill', isNorth ? '#1f2933' : '#fff');
+    if (isNorth) {
+      backdrop.setAttribute('stroke', '#fff');
+      backdrop.setAttribute('stroke-width', '1.5');
+    }
     backdrop.setAttribute('filter', 'url(#compass-shadow)');
     g.appendChild(backdrop);
 
@@ -625,7 +655,7 @@ function buildCompassLabels(center) {
     text.setAttribute('dominant-baseline', 'central');
     text.setAttribute('font-size', '16');
     text.setAttribute('font-weight', '700');
-    text.setAttribute('fill', '#333');
+    text.setAttribute('fill', isNorth ? '#fff' : '#333');
     text.textContent = label;
     g.appendChild(text);
   });
