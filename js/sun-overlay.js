@@ -50,6 +50,7 @@ function createSunPathOverlay() {
       this.headingArrowGroup = null; // the <g> built by render(), rotated directly by setHeading()'s fast path
       this.facadeRange = null; // { startAzimuthDeg, endAzimuthDeg, originalStartAzimuthDeg, originalEndAzimuthDeg, seedStartAzimuthDeg, seedEndAzimuthDeg } or null -- see activateFacadeRange()
       this._facadeRenderPending = false; // true while a scheduleFacadeRender() rAF callback is queued, so pointer moves don't stack up extra render() calls
+      this.solsticeArcs = []; // from sampleSolsticeArcs(), computed once per pinned point
       this.scrubDate = null; // Date or null -- set via setScrubDate(), the day-scrubbing time slider's chosen instant for a NON-current month (js/app.js). Ignored while this.month.isToday: the live "now" dot takes priority there -- see render()'s dot section.
       this._scrubRenderPending = false; // same rAF-batching role as _facadeRenderPending, for startScrubDrag()'s own render calls
       this.dragEndedAt = -Infinity; // performance.now() when the last handle drag was released, see justDragged()
@@ -119,6 +120,11 @@ function createSunPathOverlay() {
       this.render();
     }
 
+    // Does not render by itself: the setMonth() that follows a new point does.
+    setSolsticeArcs(arcs) {
+      this.solsticeArcs = arcs;
+    }
+
     setMonth(month) {
       this.month = month;
       this.render();
@@ -172,6 +178,7 @@ function createSunPathOverlay() {
       this.headingArrowGroup = null;
       this.facadeRange = null;
       this.scrubDate = null;
+      this.solsticeArcs = [];
       if (this.div) this.div.style.display = 'none';
     }
 
@@ -414,6 +421,9 @@ function createSunPathOverlay() {
         wedge.setAttribute('stroke', 'none');
         this.svg.appendChild(wedge);
 
+        // Above the wedge so its fill doesn't swallow them, below the arc.
+        this.svg.appendChild(buildSolsticeLines(this.solsticeArcs, !!this.facadeRange));
+
         // Layered strokes from wide/faint to thin/opaque fake a soft glow:
         // the color reads strong in the center of the arc and fades toward
         // its edges, rather than one flat-colored line. When a facade range
@@ -522,6 +532,8 @@ function createSunPathOverlay() {
         dotPoint = computeSunPointAt(this.position, dotDate);
       }
 
+      const obstacles = [boxAround(center.x, center.y, 20, 20)]; // the blue position dot
+
       if (dotPoint) {
         const dotX = dotPoint.x + SUN_OVERLAY_MARGIN;
         const dotY = dotPoint.y + SUN_OVERLAY_MARGIN;
@@ -553,8 +565,13 @@ function createSunPathOverlay() {
         // Only the scrub dot's pill is draggable -- the pulsing "now" dot's
         // pill stays display-only, same reasoning as the dotHit circle above.
         const scrubOnPointerDown = pulsing ? undefined : (e, hitEl) => this.startScrubDrag(e, hitEl);
-        this.svg.appendChild(buildNowLabel({ x: dotX, y: dotY }, this.center, tangent, formatTime(dotDate, this.month.timeZone), scrubOnPointerDown));
+        const timeLabel = buildNowLabel({ x: dotX, y: dotY }, this.center, tangent, formatTime(dotDate, this.month.timeZone), scrubOnPointerDown);
+        this.svg.appendChild(timeLabel);
+        obstacles.push(boxAround(dotX, dotY, 24, 24), boxAround(timeLabel.anchor.x, timeLabel.anchor.y, 34, 16));
       }
+
+      // Added last because whether each one fits depends on where the sun is.
+      this.svg.appendChild(buildSolsticeLabels(this.solsticeArcs, obstacles, !!this.facadeRange));
 
       if (this.heading !== null) {
         this.headingArrowGroup = buildHeadingArrow(center, this.heading);
@@ -658,6 +675,67 @@ function buildSun(x, y, color, pulsing) {
   core.setAttribute('stroke-width', '1');
   g.appendChild(core);
 
+  return g;
+}
+
+// Thin dashed lines for the solstice paths. The dark line underneath keeps the
+// white one visible over light aerial photo.
+function buildSolsticeLines(arcs, faint) {
+  const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  g.setAttribute('opacity', faint ? '0.45' : '1');
+  g.setAttribute('fill', 'none');
+  for (const { segments } of arcs) {
+    for (const segment of segments) {
+      if (segment.length < 2) continue;
+      const points = segment.map((p) => `${p.x + SUN_OVERLAY_MARGIN},${p.y + SUN_OVERLAY_MARGIN}`).join(' ');
+      for (const { color, width, opacity } of [
+        { color: '#000', width: 3.5, opacity: 0.5 },
+        { color: '#fff', width: 1.6, opacity: 0.95 },
+      ]) {
+        const line = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+        line.setAttribute('points', points);
+        line.setAttribute('stroke', color);
+        line.setAttribute('stroke-width', String(width));
+        line.setAttribute('stroke-opacity', String(opacity));
+        line.setAttribute('stroke-dasharray', '4 4');
+        g.appendChild(line);
+      }
+    }
+  }
+  return g;
+}
+
+function boxAround(x, y, width, height) {
+  return { left: x - width / 2, right: x + width / 2, top: y - height / 2, bottom: y + height / 2 };
+}
+
+// A date label where each solstice path is highest, left out if it would
+// cover (or be covered by) anything in `obstacles`.
+function buildSolsticeLabels(arcs, obstacles, faint) {
+  const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  g.setAttribute('opacity', faint ? '0.55' : '0.95');
+  for (const { label, peak } of arcs) {
+    const x = peak.x + SUN_OVERLAY_MARGIN;
+    const y = peak.y + SUN_OVERLAY_MARGIN;
+    const box = boxAround(x, y, 40, 12);
+    const collides = obstacles.some((o) =>
+      box.left < o.right && box.right > o.left && box.top < o.bottom && box.bottom > o.top);
+    if (collides) continue;
+    const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    text.setAttribute('x', String(x));
+    text.setAttribute('y', String(y));
+    text.setAttribute('text-anchor', 'middle');
+    text.setAttribute('dominant-baseline', 'central');
+    text.setAttribute('font-size', '10');
+    text.setAttribute('font-weight', '600');
+    text.setAttribute('fill', '#fff');
+    text.setAttribute('stroke', '#000');
+    text.setAttribute('stroke-opacity', '0.65');
+    text.setAttribute('stroke-width', '3');
+    text.setAttribute('paint-order', 'stroke');
+    text.textContent = label;
+    g.appendChild(text);
+  }
   return g;
 }
 
@@ -919,6 +997,7 @@ function buildNowLabel(point, center, tangent, timeText, onPointerDown) {
 
   const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
   g.setAttribute('transform', `translate(${labelX}, ${labelY})`);
+  g.anchor = { x: labelX, y: labelY }; // read by render() to keep other labels clear
 
   // Wider invisible hit-rect first (same forgiving-touch-target trick as
   // buildFacadeHandle's own pillHit) -- the visible pill is only 34x16,

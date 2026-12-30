@@ -184,6 +184,7 @@ function setPosition(lat, lng) {
   if (sunOverlay) sunOverlay.setPosition(lat, lng);
   const timeZone = tzlookup(lat, lng);
   months = getMonthlyOverview(lat, lng, new Date().getFullYear(), timeZone);
+  if (sunOverlay) sunOverlay.setSolsticeArcs(sampleSolsticeArcs(new Date().getFullYear(), lat, lng, timeZone));
   renderMonthButtons();
   selectMonth(selectedMonthIndex);
   updateClearButtonVisibility();

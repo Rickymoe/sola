@@ -331,6 +331,27 @@ function sampleDayArc(year, month, day, lat, lng, timeZone) {
   return { points, sunrise, sunset };
 }
 
+// The sun's paths on the two solstices, drawn faintly behind the selected
+// month to show the span of the whole year. A date with no sun above the
+// horizon (polar night) is left out. `segments` are unbroken stretches of
+// daylight: where the sun dips below the horizon in the middle of the local day
+// there are two, so that no line is drawn straight across the gap.
+function sampleSolsticeArcs(year, lat, lng, timeZone) {
+  const solstices = [{ month: 5, label: '21. juni' }, { month: 11, label: '21. des.' }];
+  const arcs = [];
+  for (const { month, label } of solstices) {
+    const { points } = sampleDayArc(year, month, 21, lat, lng, timeZone);
+    if (points.length < 2) continue;
+    const segments = [[points[0]]];
+    for (let i = 1; i < points.length; i++) {
+      if (points[i].t - points[i - 1].t > SUN_SAMPLE_STEP_MINUTES * 60000) segments.push([]);
+      segments[segments.length - 1].push(points[i]);
+    }
+    arcs.push({ label, segments, peak: points[findPeakIndex(points)] });
+  }
+  return arcs;
+}
+
 function monthColor(fraction) {
   const r = Math.round(WINTER_COLOR.r + (SUMMER_COLOR.r - WINTER_COLOR.r) * fraction);
   const g = Math.round(WINTER_COLOR.g + (SUMMER_COLOR.g - WINTER_COLOR.g) * fraction);
