@@ -510,6 +510,9 @@ function createSunPathOverlay() {
           this.svg.appendChild(buildFacadeHandle(center, this.facadeRange.startAzimuthDeg, this.month.points, this.month.timeZone, (e, hitLine) => this.startFacadeDrag('start', e, hitLine), edgeTimes, 'start'));
           this.svg.appendChild(buildFacadeHandle(center, this.facadeRange.endAzimuthDeg, this.month.points, this.month.timeZone, (e, hitLine) => this.startFacadeDrag('end', e, hitLine), edgeTimes, 'end'));
         }
+      } else {
+        // No arc for this month (polar night): the year's lines still belong.
+        this.svg.appendChild(buildSolsticeLines(this.solsticeArcs, !!this.facadeRange));
       }
 
       // Two mutually exclusive sources for the arc's time-dot: the live
