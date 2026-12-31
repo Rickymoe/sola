@@ -16,6 +16,7 @@ html, body { height: 100%; font-family: -apple-system, BlinkMacSystemFont, 'Sego
 }
 
 #panel {
+  position: relative;
   background: rgba(253, 251, 245, 0.95);
   backdrop-filter: blur(8px);
   border-radius: 12px;
@@ -220,6 +221,16 @@ html, body { height: 100%; font-family: -apple-system, BlinkMacSystemFont, 'Sego
   .month-buttons { order: 1; }
 
   .slider-row { margin: 0 0 4px; }
+}
+
+/* Sits in the panel's bottom padding, so showing it moves nothing. */
+.weather-credit {
+  position: absolute;
+  right: 12px;
+  bottom: 1px;
+  font-size: 9px;
+  color: #5f6368;
+  text-decoration: none;
 }
 
 /* "Nå"-solen (js/sun-overlay.js): gløden puster rolig for å vise at det er

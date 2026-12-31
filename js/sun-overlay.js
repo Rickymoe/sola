@@ -51,6 +51,7 @@ function createSunPathOverlay() {
       this.facadeRange = null; // { startAzimuthDeg, endAzimuthDeg, originalStartAzimuthDeg, originalEndAzimuthDeg, seedStartAzimuthDeg, seedEndAzimuthDeg } or null -- see activateFacadeRange()
       this._facadeRenderPending = false; // true while a scheduleFacadeRender() rAF callback is queued, so pointer moves don't stack up extra render() calls
       this.solsticeArcs = []; // from sampleSolsticeArcs(), computed once per pinned point
+      this.temperature = null; // °C right now at the pinned point, or null
       this.scrubDate = null; // Date or null -- set via setScrubDate(), the day-scrubbing time slider's chosen instant for a NON-current month (js/app.js). Ignored while this.month.isToday: the live "now" dot takes priority there -- see render()'s dot section.
       this._scrubRenderPending = false; // same rAF-batching role as _facadeRenderPending, for startScrubDrag()'s own render calls
       this.dragEndedAt = -Infinity; // performance.now() when the last handle drag was released, see justDragged()
@@ -125,6 +126,11 @@ function createSunPathOverlay() {
       this.solsticeArcs = arcs;
     }
 
+    setTemperature(celsius) {
+      this.temperature = celsius;
+      this.render();
+    }
+
     setMonth(month) {
       this.month = month;
       this.render();
@@ -179,6 +185,7 @@ function createSunPathOverlay() {
       this.facadeRange = null;
       this.scrubDate = null;
       this.solsticeArcs = [];
+      this.temperature = null;
       if (this.div) this.div.style.display = 'none';
     }
 
@@ -537,6 +544,13 @@ function createSunPathOverlay() {
 
       const obstacles = [boxAround(center.x, center.y, 20, 20)]; // the blue position dot
 
+      // Before the sun, so that the sun is drawn over it if they meet.
+      if (this.temperature !== null) {
+        const y = center.y - 20;
+        this.svg.appendChild(buildTemperatureLabel(center.x, y, this.temperature));
+        obstacles.push(boxAround(center.x, y, 48, 16));
+      }
+
       if (dotPoint) {
         const dotX = dotPoint.x + SUN_OVERLAY_MARGIN;
         const dotY = dotPoint.y + SUN_OVERLAY_MARGIN;
@@ -705,6 +719,31 @@ function buildSolsticeLines(arcs, faint) {
       }
     }
   }
+  return g;
+}
+
+// "12° nå", above the blue dot. "nå" because the selected month may be another.
+function buildTemperatureLabel(x, y, celsius) {
+  const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  const pill = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+  pill.setAttribute('x', String(x - 24));
+  pill.setAttribute('y', String(y - 8));
+  pill.setAttribute('width', '48');
+  pill.setAttribute('height', '16');
+  pill.setAttribute('rx', '8');
+  pill.setAttribute('fill', '#1b2733');
+  pill.setAttribute('fill-opacity', '0.85');
+  g.appendChild(pill);
+  const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+  text.setAttribute('x', String(x));
+  text.setAttribute('y', String(y));
+  text.setAttribute('text-anchor', 'middle');
+  text.setAttribute('dominant-baseline', 'central');
+  text.setAttribute('font-size', '10');
+  text.setAttribute('font-weight', '600');
+  text.setAttribute('fill', '#fff');
+  text.textContent = `${Math.round(celsius) || 0}° nå`; // || 0 turns -0 into 0
+  g.appendChild(text);
   return g;
 }
 

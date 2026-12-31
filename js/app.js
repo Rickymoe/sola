@@ -213,6 +213,29 @@ function centerOnUserLocation() {
   );
 }
 
+// The temperature right now at the pinned point, from MET Norway (the data
+// behind Yr). Nothing is shown if it can't be fetched. Three decimals is about
+// 100 m: close enough for weather, and MET rejects more than four.
+async function showTemperature(lat, lng) {
+  const position = currentPosition;
+  try {
+    const url = 'https://api.met.no/weatherapi/locationforecast/2.0/compact' +
+      `?lat=${lat.toFixed(3)}&lon=${lng.toFixed(3)}`;
+    const response = await fetch(url);
+    if (!response.ok) return;
+    const { timeseries } = (await response.json()).properties;
+    // The forecast is hourly: take the latest hour that has begun.
+    const entry = timeseries.filter((e) => Date.parse(e.time) <= Date.now()).pop() || timeseries[0];
+    const celsius = entry.data.instant.details.air_temperature;
+    // The point may have been moved or removed while we waited.
+    if (position !== currentPosition || !Number.isFinite(celsius)) return;
+    sunOverlay.setTemperature(celsius);
+    document.getElementById('weather-credit').classList.remove('hidden');
+  } catch (_) {
+    // Offline or blocked: the sun works without it.
+  }
+}
+
 function setPosition(lat, lng) {
   currentPosition = { lat, lng };
 
@@ -236,7 +259,12 @@ function setPosition(lat, lng) {
   });
 
   setMapDim(true);
-  if (sunOverlay) sunOverlay.setPosition(lat, lng);
+  if (sunOverlay) {
+    sunOverlay.setTemperature(null); // the old point's
+    sunOverlay.setPosition(lat, lng);
+  }
+  document.getElementById('weather-credit').classList.add('hidden');
+  showTemperature(lat, lng);
   const timeZone = tzlookup(lat, lng);
   months = getMonthlyOverview(lat, lng, new Date().getFullYear(), timeZone);
   if (sunOverlay) sunOverlay.setSolsticeArcs(sampleSolsticeArcs(new Date().getFullYear(), lat, lng, timeZone));
@@ -330,6 +358,7 @@ function clearPosition() {
   document.getElementById('time-slider-row').classList.add('hidden');
   document.getElementById('month-buttons-container').innerHTML = '';
   document.getElementById('sunrise-anim').classList.add('hidden');
+  document.getElementById('weather-credit').classList.add('hidden');
   if (sunriseAnimFrame) {
     cancelAnimationFrame(sunriseAnimFrame);
     sunriseAnimFrame = null;
