@@ -92,6 +92,16 @@ function createSunPathOverlay() {
       // sits in, so moving the pane doesn't make the rest of the overlay
       // (arc, wedge, compass ring, badges) suddenly block map dragging.
       this.getPanes().overlayMouseTarget.appendChild(this.div);
+
+      // Without this a finger on a handle drags the map too: the handles'
+      // own stopPropagation() only covers pointerdown, while Maps also
+      // listens for touch events. touch-action goes on the div because
+      // Safari ignores it on the SVG shapes inside.
+      google.maps.OverlayView.preventMapHitsAndGesturesFrom(this.div);
+      for (const type of ['touchstart', 'touchmove']) {
+        this.div.addEventListener(type, (e) => e.stopPropagation(), { passive: true });
+      }
+      this.div.style.touchAction = 'none';
       this.render();
     }
 
