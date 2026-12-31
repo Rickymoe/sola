@@ -13,24 +13,21 @@
     <div id="panel">
       <div class="panel-header">
         <h2>Sola</h2>
-        <!-- Driven entirely from JS (see playSunriseAnimation in app.js),
-             not SMIL: begin="indefinite" animateMotion/animate elements
-             triggered via beginElement() turned out to stop working
-             reliably in Chrome as soon as the animated group sits more
-             than one level deep from this <svg> root -- confirmed with
-             several isolated repros. requestAnimationFrame sidesteps
-             that entirely. -->
-        <svg id="sunrise-anim" class="sunrise-anim hidden" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
-          <line x1="4" y1="26" x2="28" y2="26" stroke="#ccc" stroke-width="2" stroke-linecap="round" />
-          <g transform="translate(16,26)">
-            <!-- Lighthouse-style glow, fixed at the orbit's true center
-                 (4,-18 -- the risen dot's landing spot, offset by the
-                 orbit radius) once it fades in. -->
-            <circle id="sunrise-anim-glow" cx="4" cy="-18" r="10" fill="#ffd166" opacity="0" />
-            <g id="sunrise-anim-dot">
-              <circle r="5" fill="#ffb703" />
-            </g>
+        <!-- Plays once each time a point is picked (css/style.css); app.js
+             only shows and hides it. -->
+        <svg id="sunrise-anim" class="sunrise-anim hidden" viewBox="0 4 32 24" width="36" height="27" aria-hidden="true">
+          <clipPath id="sunrise-sky"><rect x="0" y="0" width="32" height="23" /></clipPath>
+          <g clip-path="url(#sunrise-sky)">
+            <circle class="sunrise-sun" cx="16" cy="24" r="8" fill="#ffb703" />
           </g>
+          <g stroke="#e8710a" stroke-width="2" stroke-linecap="round">
+            <line class="sunrise-ray" x1="5.7" y1="20.2" x2="2.4" y2="19" />
+            <line class="sunrise-ray" x1="9.7" y1="15" x2="7.7" y2="12.1" />
+            <line class="sunrise-ray" x1="16" y1="13" x2="16" y2="9.5" />
+            <line class="sunrise-ray" x1="22.3" y1="15" x2="24.3" y2="12.1" />
+            <line class="sunrise-ray" x1="26.3" y1="20.2" x2="29.6" y2="19" />
+          </g>
+          <line x1="2" y1="24" x2="30" y2="24" stroke="#8d7b68" stroke-width="2" stroke-linecap="round" />
         </svg>
       </div>
       <div id="panel-body">

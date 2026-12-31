@@ -175,7 +175,7 @@ html, body { height: 100%; font-family: -apple-system, BlinkMacSystemFont, 'Sego
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    padding: 10px 12px;
+    padding: 10px 12px 16px; /* room for the weather credit */
     max-height: calc(100vh - 32px);
     overflow-y: auto;
   }
@@ -231,6 +231,37 @@ html, body { height: 100%; font-family: -apple-system, BlinkMacSystemFont, 'Sego
   font-size: 9px;
   color: #5f6368;
   text-decoration: none;
+}
+
+/* The sun next to the title: rises behind the horizon, then the rays come out
+   one by one from left to right, and it stays there. */
+.sunrise-sun {
+  animation: sunrise-rise 0.9s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+.sunrise-ray {
+  stroke-dasharray: 4 6;
+  animation: sunrise-ray 0.3s ease-out both;
+}
+
+.sunrise-ray:nth-child(1) { animation-delay: 0.7s; }
+.sunrise-ray:nth-child(2) { animation-delay: 0.82s; }
+.sunrise-ray:nth-child(3) { animation-delay: 0.94s; }
+.sunrise-ray:nth-child(4) { animation-delay: 1.06s; }
+.sunrise-ray:nth-child(5) { animation-delay: 1.18s; }
+
+@keyframes sunrise-rise {
+  from { transform: translateY(9px); }
+  to { transform: translateY(0); }
+}
+
+@keyframes sunrise-ray {
+  from { opacity: 0; stroke-dashoffset: 4; }
+  to { opacity: 1; stroke-dashoffset: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sunrise-sun, .sunrise-ray { animation: none; }
 }
 
 /* "Nå"-solen (js/sun-overlay.js): gløden puster rolig for å vise at det er
