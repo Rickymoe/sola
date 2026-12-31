@@ -544,12 +544,8 @@ function createSunPathOverlay() {
 
       const obstacles = [boxAround(center.x, center.y, 20, 20)]; // the blue position dot
 
-      // Before the sun, so that the sun is drawn over it if they meet.
-      if (this.temperature !== null) {
-        const y = center.y - 20;
-        this.svg.appendChild(buildTemperatureLabel(center.x, y, this.temperature));
-        obstacles.push(boxAround(center.x, y, 48, 16));
-      }
+      // Only for the month we're in: the temperature is today's.
+      const celsius = this.month && this.month.isToday ? this.temperature : null;
 
       if (dotPoint) {
         const dotX = dotPoint.x + SUN_OVERLAY_MARGIN;
@@ -582,9 +578,26 @@ function createSunPathOverlay() {
         // Only the scrub dot's pill is draggable -- the pulsing "now" dot's
         // pill stays display-only, same reasoning as the dotHit circle above.
         const scrubOnPointerDown = pulsing ? undefined : (e, hitEl) => this.startScrubDrag(e, hitEl);
-        const timeLabel = buildNowLabel({ x: dotX, y: dotY }, this.center, tangent, formatTime(dotDate, this.month.timeZone), scrubOnPointerDown);
+        const time = formatTime(dotDate, this.month.timeZone);
+        const labelText = celsius === null ? time : `${time} · ${formatDegrees(celsius)}`;
+        const timeLabel = buildNowLabel({ x: dotX, y: dotY }, this.center, tangent, labelText, scrubOnPointerDown);
         this.svg.appendChild(timeLabel);
-        obstacles.push(boxAround(dotX, dotY, 24, 24), boxAround(timeLabel.anchor.x, timeLabel.anchor.y, 34, 16));
+        obstacles.push(boxAround(dotX, dotY, 24, 24), boxAround(timeLabel.anchor.x, timeLabel.anchor.y, timeLabel.pillWidth, 16));
+      } else if (celsius !== null) {
+        // The sun is down, so there is no time label to put it in: place it
+        // where that label sits at midday (above the blue dot in polar night,
+        // when there is no arc either).
+        const { points } = this.month;
+        let x = center.x;
+        let y = center.y - 20;
+        if (points.length > 1) {
+          const peak = points[findPeakIndex(points)];
+          x = peak.x + SUN_OVERLAY_MARGIN;
+          y = peak.y + SUN_OVERLAY_MARGIN;
+          y += y < center.y ? -20 : 20; // on the outside of the arc
+        }
+        this.svg.appendChild(buildTemperatureLabel(x, y, celsius));
+        obstacles.push(boxAround(x, y, 48, 16));
       }
 
       // Added last because whether each one fits depends on where the sun is.
@@ -722,7 +735,11 @@ function buildSolsticeLines(arcs, faint) {
   return g;
 }
 
-// "12° nå", above the blue dot. "nå" because the selected month may be another.
+function formatDegrees(celsius) {
+  return `${Math.round(celsius) || 0}°`; // || 0 turns -0 into 0
+}
+
+// "12° nå", for when there is no time label to carry the temperature.
 function buildTemperatureLabel(x, y, celsius) {
   const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
   const pill = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
@@ -742,7 +759,7 @@ function buildTemperatureLabel(x, y, celsius) {
   text.setAttribute('font-size', '10');
   text.setAttribute('font-weight', '600');
   text.setAttribute('fill', '#fff');
-  text.textContent = `${Math.round(celsius) || 0}° nå`; // || 0 turns -0 into 0
+  text.textContent = `${formatDegrees(celsius)} nå`;
   g.appendChild(text);
   return g;
 }
@@ -1020,7 +1037,7 @@ function buildSunMarker(point, time, isSunrise, timeZone) {
 // two perpendicular directions points away from the wedge (outward).
 function buildNowLabel(point, center, tangent, timeText, onPointerDown) {
   const LABEL_GAP = 20; // px perpendicular to the arc -- clears the widest glow layer (16px stroke, 8px half-width) plus room for the pill itself
-  const PILL_WIDTH = 34;
+  const PILL_WIDTH = timeText.length > 5 ? 62 : 34; // wider with a temperature
   const PILL_HEIGHT = 16;
 
   // Perpendicular to the direction of travel -- two candidates, rotated
@@ -1041,6 +1058,7 @@ function buildNowLabel(point, center, tangent, timeText, onPointerDown) {
   const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
   g.setAttribute('transform', `translate(${labelX}, ${labelY})`);
   g.anchor = { x: labelX, y: labelY }; // read by render() to keep other labels clear
+  g.pillWidth = PILL_WIDTH;
 
   // Wider invisible hit-rect first (same forgiving-touch-target trick as
   // buildFacadeHandle's own pillHit) -- the visible pill is only 34x16,

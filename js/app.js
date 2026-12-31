@@ -230,10 +230,16 @@ async function showTemperature(lat, lng) {
     // The point may have been moved or removed while we waited.
     if (position !== currentPosition || !Number.isFinite(celsius)) return;
     sunOverlay.setTemperature(celsius);
-    document.getElementById('weather-credit').classList.remove('hidden');
+    updateWeatherCredit();
   } catch (_) {
     // Offline or blocked: the sun works without it.
   }
+}
+
+// The credit is shown when the temperature is: only for the month we're in.
+function updateWeatherCredit() {
+  const shown = !!months && months[selectedMonthIndex].isToday && sunOverlay.temperature !== null;
+  document.getElementById('weather-credit').classList.toggle('hidden', !shown);
 }
 
 function setPosition(lat, lng) {
@@ -358,6 +364,7 @@ function selectMonth(i) {
     btn.classList.remove('active');
   }
   document.querySelectorAll('.month-btn')[i].classList.add('active');
+  updateWeatherCredit();
 
   const mo = months[i];
   const dayRow = document.getElementById('day-slider-row');
